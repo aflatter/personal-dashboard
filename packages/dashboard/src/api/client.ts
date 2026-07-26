@@ -21,6 +21,7 @@ function toInbox(w: InboxState): Inbox {
     protocol: w.protocol,
     total: w.total,
     unread: w.unread,
+    oldestUnreadAt: w.oldestUnreadAt,
     history: w.unreadHistory.map((p) => p.value),
     totalHistory: w.totalHistory.map((p) => p.value),
     receivedHistory: w.receivedHistory.map((p) => p.value),

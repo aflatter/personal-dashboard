@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { buildFlow, buildSeries, inboxView } from "./inbox";
+import { DAY } from "./constants";
+import { buildInboxChart, INBOX_CHART, inboxView, OLDEST_UNREAD_URGENT_DAYS } from "./inbox";
 import type { Inbox } from "./types";
+
+const NOW = new Date(2026, 5, 24, 12, 0, 0).getTime();
 
 function makeInbox(partial: Partial<Inbox>): Inbox {
   return {
     account: "work",
     email: "alex@tevim.com",
-    protocol: "Exchange",
+    protocol: "JMAP",
     total: 0,
     unread: 0,
+    oldestUnreadAt: null,
     history: [],
     totalHistory: [],
     receivedHistory: [],
@@ -17,79 +21,116 @@ function makeInbox(partial: Partial<Inbox>): Inbox {
   };
 }
 
-describe("buildSeries", () => {
-  it("centers a single point and scales to max", () => {
-    const s = buildSeries([5], 10);
-    expect(s.ex).toBe(165); // (2 + 328) / 2
-    expect(s.ey).toBe(33); // 56 - (5/10)*(56-10)
+describe("buildInboxChart", () => {
+  const inbox = makeInbox({
+    total: 138,
+    unread: 23,
+    totalHistory: [132, 136, 130, 138, 134, 133, 137, 135, 140, 138, 138, 139, 137, 138],
+    receivedHistory: [14, 20, 12, 22, 18, 16, 21, 19, 24, 17, 15, 20, 13, 11],
+    processedHistory: [12, 18, 13, 19, 16, 15, 19, 17, 21, 16, 14, 18, 11, 9],
   });
 
-  it("spans the full plot width for multiple points", () => {
-    const s = buildSeries([0, 10], 10);
-    expect(s.line.startsWith("2,56")).toBe(true);
-    expect(s.ex).toBe(328);
-    expect(s.ey).toBe(10);
+  it("rounds axisMax up to the next 10 across total and totalHistory", () => {
+    expect(buildInboxChart(inbox, NOW).axisMax).toBe(140); // max series value is 140
+  });
+
+  it("gives one bar per flow day, received above and processed below the midline", () => {
+    const chart = buildInboxChart(inbox, NOW);
+    expect(chart.received).toHaveLength(14);
+    expect(chart.processed).toHaveLength(14);
+    // received bars end on the midline (they rise to it; within 0.1 rounding)...
+    for (const b of chart.received) expect(b.y + b.h).toBeCloseTo(INBOX_CHART.mid, 0);
+    // ...processed bars start on the midline and drop below.
+    for (const b of chart.processed) expect(b.y).toBe(INBOX_CHART.mid);
+  });
+
+  it("lays the outer bars flush to both plot edges", () => {
+    const chart = buildInboxChart(inbox, NOW);
+    const first = chart.received[0];
+    const last = chart.received[chart.received.length - 1];
+    expect(first.x).toBeCloseTo(INBOX_CHART.x0, 5);
+    expect(last.x + last.w).toBeCloseTo(INBOX_CHART.x1, 5);
+  });
+
+  it("aligns the backlog area vertices with the flow bar centres", () => {
+    const chart = buildInboxChart(inbox, NOW);
+    const areaXs = chart.area!.line.split(" ").map((p) => Number(p.split(",")[0]));
+    const barCentres = chart.received.map((b) => b.x + b.w / 2);
+    areaXs.forEach((x, i) => expect(x).toBeCloseTo(barCentres[i], 0));
+  });
+
+  it("right-aligns a short total history onto the most recent columns", () => {
+    // Only 3 total points but 5 flow days: the area covers the last 3 columns.
+    const chart = buildInboxChart(
+      makeInbox({
+        total: 30,
+        totalHistory: [10, 20, 30],
+        receivedHistory: [1, 2, 3, 4, 5],
+        processedHistory: [0, 0, 0, 0, 0],
+      }),
+      NOW,
+    );
+    const areaXs = chart.area!.line.split(" ").map((p) => Number(p.split(",")[0]));
+    const centres = chart.received.map((b) => b.x + b.w / 2);
+    expect(areaXs).toHaveLength(3);
+    expect(areaXs[0]).toBeCloseTo(centres[2], 1); // first area point on column 2 (of 0..4)
+    expect(areaXs[2]).toBeCloseTo(centres[4], 1); // last on today's column
+  });
+
+  it("draws nothing for an inbox with no flow history yet", () => {
+    const chart = buildInboxChart(makeInbox({}), NOW);
+    expect(chart.received).toEqual([]);
+    expect(chart.processed).toEqual([]);
+    expect(chart.area).toBeNull();
+    expect(chart.marker).toBeNull();
   });
 });
 
-describe("buildFlow", () => {
-  it("diverges received (up) and processed (down) from a shared midline", () => {
-    const flow = buildFlow([10, 5], [4, 8]);
-    expect(flow.max).toBe(10); // largest value across both series
-    // received bars sit above the midline (y + h reaches the midline)...
-    for (const b of flow.received) expect(b.y + b.h).toBeCloseTo(flow.mid, 5);
-    // ...processed bars start at the midline and drop below it.
-    for (const b of flow.processed) expect(b.y).toBe(flow.mid);
-    // the full-height bar (value === max) reaches the top of its half.
-    expect(flow.received[0].h).toBeGreaterThan(flow.received[1].h);
+describe("oldest-unread marker", () => {
+  const base = {
+    total: 40,
+    totalHistory: [40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40],
+    receivedHistory: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    processedHistory: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  };
+
+  it("is absent when nothing is unread (no timestamp)", () => {
+    expect(buildInboxChart(makeInbox({ ...base, oldestUnreadAt: null }), NOW).marker).toBeNull();
   });
 
-  it("handles empty series without dividing by zero", () => {
-    const flow = buildFlow([], []);
-    expect(flow.received).toEqual([]);
-    expect(flow.processed).toEqual([]);
-    expect(flow.max).toBe(1);
+  it("sits on today's column for mail that arrived today", () => {
+    const chart = buildInboxChart(makeInbox({ ...base, oldestUnreadAt: NOW }), NOW);
+    const todayCentre = chart.received[13].x + chart.received[13].w / 2;
+    expect(chart.marker!.cx).toBeCloseTo(todayCentre, 1);
+    expect(chart.marker!.urgent).toBe(false);
+  });
+
+  it("drifts left with age and pins at the oldest column beyond the window", () => {
+    const fourDays = buildInboxChart(makeInbox({ ...base, oldestUnreadAt: NOW - 4 * DAY }), NOW);
+    const col9 = fourDays.received[9].x + fourDays.received[9].w / 2; // 13 - 4
+    expect(fourDays.marker!.cx).toBeCloseTo(col9, 0);
+
+    const ancient = buildInboxChart(makeInbox({ ...base, oldestUnreadAt: NOW - 999 * DAY }), NOW);
+    const col0 = ancient.received[0].x + ancient.received[0].w / 2;
+    expect(ancient.marker!.cx).toBeCloseTo(col0, 1);
+  });
+
+  it("turns urgent once it reaches the threshold", () => {
+    const day = (n: number) =>
+      buildInboxChart(makeInbox({ ...base, oldestUnreadAt: NOW - n * DAY }), NOW).marker!.urgent;
+    expect(day(OLDEST_UNREAD_URGENT_DAYS - 1)).toBe(false);
+    expect(day(OLDEST_UNREAD_URGENT_DAYS)).toBe(true);
   });
 });
 
 describe("inboxView", () => {
-  const inbox = makeInbox({
-    total: 138,
-    unread: 23,
-    history: [22, 26, 21, 28, 24, 23, 27, 25, 29, 24, 23],
-    totalHistory: [132, 136, 130, 138, 134, 133, 137, 135, 140, 138, 138],
-    receivedHistory: [12, 15, 9, 14],
-    processedHistory: [10, 13, 11, 12],
-  });
-
-  it("rounds axisMax up to the next 10 across total and totalHistory", () => {
-    expect(inboxView(inbox).axisMax).toBe(140); // max series value is 140
-  });
-
-  it("surfaces today's received/processed as the latest flow points", () => {
-    const view = inboxView(inbox);
-    expect(view.received).toBe(14);
-    expect(view.processed).toBe(12);
-  });
-
-  it("computes the week delta vs ~7 days ago (index len-8)", () => {
-    const view = inboxView(inbox);
-    expect(view.delta).toBe(-5); // 23 now − 28 at index 3
-    expect(view.hasDelta).toBe(true);
-    expect(view.deltaDirection).toBe("down");
-  });
-
-  it('marks a rising trend "up" and hides a flat delta', () => {
-    const rising = inboxView(
-      makeInbox({ total: 50, unread: 30, history: [20, 1, 1, 1, 1, 1, 1, 30], totalHistory: [50] }),
+  it("passes through the hero counts and builds the chart", () => {
+    const view = inboxView(
+      makeInbox({ unread: 7, total: 42, receivedHistory: [1, 2], processedHistory: [3, 4] }),
+      NOW,
     );
-    expect(rising.delta).toBe(10);
-    expect(rising.deltaDirection).toBe("up");
-
-    const flat = inboxView(
-      makeInbox({ total: 10, unread: 5, history: [5, 9, 9, 9, 9, 9, 9, 5], totalHistory: [10] }),
-    );
-    expect(flat.hasDelta).toBe(false);
-    expect(flat.deltaDirection).toBe("flat");
+    expect(view.unread).toBe(7);
+    expect(view.total).toBe(42);
+    expect(view.chart.received).toHaveLength(2);
   });
 });

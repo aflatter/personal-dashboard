@@ -118,9 +118,8 @@ Rules:
 
 - **`components/ui/*` import only React, domain _types_, and `presentation`
   helpers** — never the store, never domain derivation functions. They receive
-  plain props. (The status/delta cards `StatusSentence`/`WeekDelta` map a
-  domain enum to German copy + a tone class — that presentation mapping lives in
-  the component, never in `domain/`.)
+  plain props. (E.g. `StatusSentence` maps a domain enum to German copy + a tone
+  class — that presentation mapping lives in the component, never in `domain/`.)
 - **Container cards** (`InboxCard`, `BankCard`, `RentCard`, `TaxCard`,
   `HoursCard`, …) read state via `useDashboardStore()`, run domain functions,
   then hand plain props to `ui/*`.
@@ -260,7 +259,7 @@ how the data layer evolved. Apply them when adding a source, a mutation, or stat
 
 - **Language — English in code, German in the UI.** All code identifiers are
   English: type/enum values (e.g. `CounterStatus = 'current' | 'due-soon' |
-'overdue'`, `TaskStatusKind`, `DeltaDirection`), variable/function names, and
+'overdue'`, `TaskStatusKind`), variable/function names, and
   CSS token names (`--color-personal`, `--color-real-estate`; brand names like
   `--color-tevim` are kept as-is). German (de-DE) appears **only** in
   user-facing display strings, locale formatting, and seed data — e.g. card copy

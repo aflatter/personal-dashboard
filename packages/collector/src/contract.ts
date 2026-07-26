@@ -17,6 +17,12 @@ export interface InboxState {
   protocol: MailProtocol;
   unread: number;
   total: number;
+  /**
+   * When the oldest still-unread message arrived (epoch ms), or null when the
+   * inbox has no unread mail or the source can't determine it. Drives the widget's
+   * "oldest unread" marker — the further back this is, the longer something has sat.
+   */
+  oldestUnreadAt: number | null;
   /** Unread per day (oldest → newest); the app accumulates this — the source only gives "now". */
   unreadHistory: DayPoint[];
   totalHistory: DayPoint[];

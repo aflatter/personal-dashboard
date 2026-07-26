@@ -48,6 +48,8 @@ function inbox(db: Db, source: SourceId, account: InboxAccount, buckets: string)
     protocol,
     unread,
     total,
+    // Tolerate snapshots written before this field existed (older DB rows).
+    oldestUnreadAt: snap.data.oldestUnreadAt ?? null,
     unreadHistory: points(db, source, "unread"),
     totalHistory: points(db, source, "total"),
     receivedHistory: db.flowByDay(source, "first_seen_at", buckets),
