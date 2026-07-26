@@ -30,12 +30,16 @@
 
   --font-sans: "Manrope", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
 
-  /* Pin Tailwind's standard sm/lg breakpoints, written in px (identical widths to
-     the 40rem/64rem defaults) so useActiveBreakpoint can read them at runtime
-     without unit math — one definition drives both the `lg:` variant and the hook. */
-  --breakpoint-sm: 640px; /* stacked mobile tabs → multi-column grid */
-  --breakpoint-lg: 1024px; /* grid: 2 columns → 3 columns */
+/* Tailwind only emits the theme vars its CSS references, so the stock sm/lg
+   breakpoints (40rem/64rem) never reach :root. Reference them here — without
+   redefining them — so useActiveBreakpoint can read the exact same values the
+   `sm:`/`lg:` variants use. sm = tabs → grid; lg = 2 → 3 columns. */
+@layer base {
+  :root {
+    --breakpoints-in-js: var(--breakpoint-sm) var(--breakpoint-lg);
+  }
 }
 
 html,

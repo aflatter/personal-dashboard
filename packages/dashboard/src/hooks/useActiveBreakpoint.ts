@@ -1,65 +1,65 @@
 import { useSyncExternalStore } from "react";
 
-// The layout breakpoints we care about, smallest → largest. The pixel values are
-// NOT hardcoded here — they are read at runtime from the matching `--breakpoint-*`
-// CSS custom properties in index.css (Tailwind's standard sm/lg), so the CSS and this
-// hook can never drift. The fallbacks only apply if the vars are missing (e.g. tests).
+// Tailwind's standard breakpoints, exposed to :root by a reference in index.css.
+// We read their *values* (e.g. "40rem") and hand them straight to matchMedia, which
+// evaluates rem/px natively — so the CSS `sm:`/`lg:` variants and this hook share one
+// definition with no unit math. Ordered smallest → largest.
 export const BREAKPOINT_NAMES = ["sm", "lg"] as const;
 export type BreakpointName = (typeof BREAKPOINT_NAMES)[number];
 
-const FALLBACK: Record<BreakpointName, number> = { sm: 640, lg: 1024 };
+// Tailwind's defaults, used only if the vars are unreadable (e.g. in tests).
+const FALLBACK: Record<BreakpointName, string> = { sm: "40rem", lg: "64rem" };
 
-/** Read `--breakpoint-sm` / `--breakpoint-lg` (px) from :root, falling back if unset. */
-export function readBreakpoints(): Record<BreakpointName, number> {
+/** Read `--breakpoint-sm` / `--breakpoint-lg` from :root, falling back if unset. */
+export function readBreakpoints(): Record<BreakpointName, string> {
   const out = { ...FALLBACK };
   if (typeof document === "undefined") return out;
   const style = getComputedStyle(document.documentElement);
   for (const name of BREAKPOINT_NAMES) {
-    const px = parseFloat(style.getPropertyValue(`--breakpoint-${name}`));
-    if (!Number.isNaN(px)) out[name] = px;
+    const value = style.getPropertyValue(`--breakpoint-${name}`).trim();
+    if (value) out[name] = value;
   }
   return out;
 }
 
 /**
- * The active breakpoint for a viewport `width`: the largest whose min-width is met,
- * or `null` below the smallest (the stacked, phone-sized range). Pure — unit-tested.
+ * The largest breakpoint whose media query currently matches, or `null` below the
+ * smallest. `names` is smallest → largest and `matches[i]` is that query's state.
+ * Pure — unit-tested.
  */
-export function activeFor(breakpoints: Record<string, number>, width: number): string | null {
+export function pickActive(names: readonly string[], matches: readonly boolean[]): string | null {
   let active: string | null = null;
-  let activePx = -1;
-  for (const [name, px] of Object.entries(breakpoints)) {
-    if (width >= px && px > activePx) {
-      active = name;
-      activePx = px;
-    }
-  }
+  for (let i = 0; i < names.length; i++) if (matches[i]) active = names[i];
   return active;
 }
 
-function mediaList(): { name: string; mql: MediaQueryList }[] {
-  return Object.entries(readBreakpoints())
-    .sort((a, b) => a[1] - b[1])
-    .map(([name, px]) => ({ name, mql: window.matchMedia(`(min-width: ${px}px)`) }));
+function queries(): { name: BreakpointName; mql: MediaQueryList }[] {
+  const bp = readBreakpoints();
+  return BREAKPOINT_NAMES.map((name) => ({
+    name,
+    mql: window.matchMedia(`(min-width: ${bp[name]})`),
+  }));
 }
 
 function subscribe(onChange: () => void): () => void {
-  const lists = mediaList();
-  for (const { mql } of lists) mql.addEventListener("change", onChange);
+  const qs = queries();
+  for (const { mql } of qs) mql.addEventListener("change", onChange);
   return () => {
-    for (const { mql } of lists) mql.removeEventListener("change", onChange);
+    for (const { mql } of qs) mql.removeEventListener("change", onChange);
   };
 }
 
 function getSnapshot(): string | null {
-  let active: string | null = null;
-  for (const { name, mql } of mediaList()) if (mql.matches) active = name; // sorted asc → largest match wins
-  return active;
+  const qs = queries();
+  return pickActive(
+    qs.map((q) => q.name),
+    qs.map((q) => q.mql.matches),
+  );
 }
 
 /**
  * The currently active layout breakpoint name (`"sm"` | `"lg"`), or `null` in the
- * stacked phone range below `--breakpoint-sm`. Re-renders on breakpoint crossings.
+ * stacked phone range below `sm`. Re-renders on breakpoint crossings.
  */
 export function useActiveBreakpoint(): string | null {
   return useSyncExternalStore(subscribe, getSnapshot, () => null);
