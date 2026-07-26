@@ -1,28 +1,28 @@
 import { describe, it, expect } from "vitest";
 import { activeFor, readBreakpoints } from "./useActiveBreakpoint";
 
-const BPS = { cols: 680, wide: 1040 };
+const BPS = { sm: 640, lg: 1024 };
 
 describe("activeFor", () => {
   it("is null below the smallest breakpoint (stacked phone range)", () => {
-    expect(activeFor(BPS, 375)).toBe(null);
-    expect(activeFor(BPS, 679)).toBe(null);
+    expect(activeFor(BPS, 402)).toBe(null); // iPhone 16 Pro
+    expect(activeFor(BPS, 639)).toBe(null);
   });
 
-  it("is 'cols' from the cols breakpoint up to (not including) wide", () => {
-    expect(activeFor(BPS, 680)).toBe("cols");
-    expect(activeFor(BPS, 1039)).toBe("cols");
+  it("is 'sm' from the sm breakpoint up to (not including) lg", () => {
+    expect(activeFor(BPS, 640)).toBe("sm");
+    expect(activeFor(BPS, 1023)).toBe("sm");
   });
 
-  it("is 'wide' at and above the wide breakpoint", () => {
-    expect(activeFor(BPS, 1040)).toBe("wide");
-    expect(activeFor(BPS, 1600)).toBe("wide");
+  it("is 'lg' at and above the lg breakpoint", () => {
+    expect(activeFor(BPS, 1024)).toBe("lg");
+    expect(activeFor(BPS, 1600)).toBe("lg");
   });
 });
 
 describe("readBreakpoints", () => {
   it("falls back to the known pixel values when the CSS vars are unavailable", () => {
     // No jsdom document here → the guarded fallback path.
-    expect(readBreakpoints()).toEqual(BPS);
+    expect(readBreakpoints()).toEqual(BPS); // { sm: 640, lg: 1024 } fallback
   });
 });

@@ -2,14 +2,14 @@ import { useSyncExternalStore } from "react";
 
 // The layout breakpoints we care about, smallest → largest. The pixel values are
 // NOT hardcoded here — they are read at runtime from the matching `--breakpoint-*`
-// CSS custom properties in index.css, so Tailwind's `cols:`/`wide:` variants and this
+// CSS custom properties in index.css (Tailwind's standard sm/lg), so the CSS and this
 // hook can never drift. The fallbacks only apply if the vars are missing (e.g. tests).
-export const BREAKPOINT_NAMES = ["cols", "wide"] as const;
+export const BREAKPOINT_NAMES = ["sm", "lg"] as const;
 export type BreakpointName = (typeof BREAKPOINT_NAMES)[number];
 
-const FALLBACK: Record<BreakpointName, number> = { cols: 680, wide: 1040 };
+const FALLBACK: Record<BreakpointName, number> = { sm: 640, lg: 1024 };
 
-/** Read `--breakpoint-cols` / `--breakpoint-wide` (px) from :root, falling back if unset. */
+/** Read `--breakpoint-sm` / `--breakpoint-lg` (px) from :root, falling back if unset. */
 export function readBreakpoints(): Record<BreakpointName, number> {
   const out = { ...FALLBACK };
   if (typeof document === "undefined") return out;
@@ -58,8 +58,8 @@ function getSnapshot(): string | null {
 }
 
 /**
- * The currently active layout breakpoint name (`"cols"` | `"wide"`), or `null` in the
- * stacked phone range below `--breakpoint-cols`. Re-renders on breakpoint crossings.
+ * The currently active layout breakpoint name (`"sm"` | `"lg"`), or `null` in the
+ * stacked phone range below `--breakpoint-sm`. Re-renders on breakpoint crossings.
  */
 export function useActiveBreakpoint(): string | null {
   return useSyncExternalStore(subscribe, getSnapshot, () => null);
