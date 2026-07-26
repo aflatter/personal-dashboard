@@ -30,6 +30,12 @@
 
   --font-sans: "Manrope", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Layout breakpoints. Named so the same value drives both Tailwind variants
+     (cols:/wide:) and the useActiveBreakpoint hook, which reads these vars at
+     runtime — JS and CSS can never drift. */
+  --breakpoint-cols: 680px; /* stacked mobile tabs → multi-column grid */
+  --breakpoint-wide: 1040px; /* grid: 2 columns → 3 columns */
 }
 
 html,
