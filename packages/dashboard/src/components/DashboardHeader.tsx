@@ -1,21 +1,17 @@
-import { formatClock, formatHeaderDate } from "../presentation";
+import { formatHeaderDate } from "../presentation";
 import { useDashboardStore } from "../store/DashboardContext";
-import { SettingsPopover } from "./SettingsPopover";
 
-/** Page header: greeting + live date/clock + settings. */
+/** Page header: greeting + live date, on a single row. */
 export function DashboardHeader() {
-  const { now, state } = useDashboardStore();
+  const { now } = useDashboardStore();
   const dateStr = formatHeaderDate(now);
-  const clock = formatClock(now, state.settings.clockSeconds);
 
   return (
-    <div className="flex items-center justify-between gap-5 flex-wrap mb-6">
+    <div className="flex items-baseline justify-between gap-4">
       <h1 className="text-[22px] font-bold m-0 tracking-[-0.015em]">Guten Morgen.</h1>
-      <div className="flex items-center gap-[14px]">
-        <span className="tnum text-[13px] text-secondary capitalize">{dateStr}</span>
-        <span className="tnum text-[15px] font-medium text-ink tracking-[0.5px]">{clock}</span>
-        <SettingsPopover />
-      </div>
+      <span className="tnum text-[13px] text-secondary capitalize whitespace-nowrap">
+        {dateStr}
+      </span>
     </div>
   );
 }

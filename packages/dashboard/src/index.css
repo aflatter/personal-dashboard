@@ -32,6 +32,16 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+/* Tailwind only emits the theme vars its CSS references, so the stock sm/lg
+   breakpoints (40rem/64rem) never reach :root. Reference them here — without
+   redefining them — so useActiveBreakpoint can read the exact same values the
+   `sm:`/`lg:` variants use. sm = tabs → grid; lg = 2 → 3 columns. */
+@layer base {
+  :root {
+    --breakpoints-in-js: var(--breakpoint-sm) var(--breakpoint-lg);
+  }
+}
+
 html,
 body,
 #root {
