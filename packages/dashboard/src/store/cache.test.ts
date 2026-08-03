@@ -27,6 +27,7 @@ function makeState(): DashboardState {
     protocol: "JMAP" as const,
     total: 47,
     unread: 12,
+    oldestUnreadAt: null,
     history: [1, 2],
     totalHistory: [3, 4],
     receivedHistory: [5, 6],
@@ -74,7 +75,7 @@ describe("cache", () => {
   });
 
   it("rejects malformed JSON and wrong-typed fields", () => {
-    store.set("dashboard-cache-v3", "{not json");
+    store.set("dashboard-cache-v4", "{not json");
     expect(loadCache()).toBeNull();
 
     const wrongType = makeState() as unknown as { bank: { unchecked: string } };

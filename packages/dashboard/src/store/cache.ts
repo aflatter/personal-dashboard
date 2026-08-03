@@ -8,7 +8,7 @@ import type { DashboardState } from "../api/client";
 // surface as a white screen on first render (inboxView deref'ing an array the
 // old shape never had). Parsing through a schema makes the boundary honest: a
 // cache that doesn't match is simply discarded and refetched.
-const CACHE_KEY = "dashboard-cache-v3";
+const CACHE_KEY = "dashboard-cache-v4";
 
 const daySeries = z.array(z.number());
 
@@ -18,6 +18,7 @@ const inbox = z.object({
   protocol: z.enum(["IMAP", "Exchange", "JMAP"]),
   total: z.number(),
   unread: z.number(),
+  oldestUnreadAt: z.number().nullable(),
   history: daySeries,
   totalHistory: daySeries,
   receivedHistory: daySeries,

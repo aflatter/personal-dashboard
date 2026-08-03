@@ -15,6 +15,8 @@ export interface InboxSnapshot {
   protocol: MailProtocol;
   unread: number;
   total: number;
+  /** Arrival time (epoch ms) of the oldest unread message, or null if none/unknown. */
+  oldestUnreadAt: number | null;
 }
 
 /**
@@ -98,6 +100,7 @@ export function seed(db: Db, now: number, liveInboxes: ReadonlySet<string> = new
       protocol: "JMAP",
       unread: 12,
       total: 47,
+      oldestUnreadAt: now - 4 * DAY,
     },
     [10, 13, 9, 12, 15, 11, 14, 12, 16, 13, 12],
     [44, 47, 43, 46, 48, 45, 47, 46, 49, 47, 47],
@@ -115,6 +118,7 @@ export function seed(db: Db, now: number, liveInboxes: ReadonlySet<string> = new
       protocol: "JMAP",
       unread: 23,
       total: 138,
+      oldestUnreadAt: now - 9 * DAY,
     },
     [22, 26, 21, 28, 24, 23, 27, 25, 29, 24, 23],
     [132, 136, 130, 138, 134, 133, 137, 135, 140, 138, 138],

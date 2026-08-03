@@ -27,6 +27,8 @@ export interface Inbox {
   protocol: MailProtocol;
   total: number;
   unread: number;
+  /** Arrival time (epoch ms) of the oldest unread message, or null if none/unknown. */
+  oldestUnreadAt: number | null;
   /** Unread count per day (oldest → newest), ~11 points. */
   history: number[];
   /** Total count per day, same length as `history`. */

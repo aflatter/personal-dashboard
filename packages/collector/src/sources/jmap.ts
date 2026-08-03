@@ -186,6 +186,61 @@ async function inboxIds(session: Session, token: string, inboxId: string): Promi
   }
 }
 
+// Oldest still-unread message, for the widget's "oldest unread" marker. Ascending
+// receivedAt + limit 1 gets the id in the query; a JMAP back-reference (#ids)
+// chains Email/get in the same request so we read its receivedAt in one round trip.
+const OLDEST_UNREAD_SORT = [{ property: "receivedAt", isAscending: true }];
+
+/**
+ * Arrival time (epoch ms) of the oldest unread inbox message, or null if none.
+ * Best-effort and deliberately non-fatal: the caller swallows any error to null,
+ * so a hiccup here never fails an otherwise-good poll of the counts.
+ */
+async function oldestUnreadAt(
+  session: Session,
+  token: string,
+  inboxId: string,
+): Promise<number | null> {
+  const res = await fetch(session.apiUrl, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    body: JSON.stringify({
+      using: [CORE_CAPABILITY, MAIL_CAPABILITY],
+      methodCalls: [
+        [
+          "Email/query",
+          {
+            accountId: session.accountId,
+            filter: { inMailbox: inboxId, notKeyword: "$seen" },
+            sort: OLDEST_UNREAD_SORT,
+            limit: 1,
+          },
+          "q",
+        ],
+        [
+          "Email/get",
+          {
+            accountId: session.accountId,
+            "#ids": { resultOf: "q", name: "Email/query", path: "/ids" },
+            properties: ["receivedAt"],
+          },
+          "g",
+        ],
+      ],
+    }),
+  });
+  if (!res.ok) throw new Error(`JMAP oldest-unread HTTP ${res.status}`);
+  const body = (await res.json()) as {
+    methodResponses: [string, { list?: Array<{ receivedAt?: string | null }> }, string][];
+  };
+  const get = body.methodResponses.find(([name]) => name === "Email/get");
+  const receivedAt = get?.[1]?.list?.[0]?.receivedAt;
+  if (!receivedAt) return null;
+  const ms = Date.parse(receivedAt);
+  return Number.isNaN(ms) ? null : ms;
+}
+
 /**
  * Build the push URL from the session's eventSourceUrl. Fastmail returns a bare
  * endpoint, so we append the subscription as query params; a spec URI-template
@@ -369,9 +424,20 @@ export function jmapInbox(id: SourceId, account: InboxAccount, cfg: JmapConfig):
       const session = await openSession(cfg.token);
       const { id, unread, total } = await inboxMailbox(session, cfg.token);
       const inboxMembers = await inboxIds(session, cfg.token, id);
+      // Only worth a round trip when something is unread; best-effort so a failure
+      // here degrades the marker to absent rather than failing the whole poll.
+      const oldestUnread =
+        unread > 0 ? await oldestUnreadAt(session, cfg.token, id).catch(() => null) : null;
       return {
         metrics: { unread, total },
-        snapshot: { account, email: session.email, protocol: "JMAP", unread, total },
+        snapshot: {
+          account,
+          email: session.email,
+          protocol: "JMAP",
+          unread,
+          total,
+          oldestUnreadAt: oldestUnread,
+        },
         inboxMembers,
       };
     },
